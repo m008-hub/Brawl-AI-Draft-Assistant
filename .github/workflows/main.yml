@@ -1,4 +1,5 @@
 
+
 name: Build Android APK
 
 on:
@@ -21,18 +22,32 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - name: Find Gradle wrapper
+        id: gradle
+        run: |
+          GRADLEW=$(find . -type f -name gradlew | head -n 1)
 
-      - name: Grant execute permission
-        run: chmod +x ./gradlew
+          if [ -z "$GRADLEW" ]; then
+            echo "CHYBA: Soubor gradlew nebyl nalezen!"
+            echo "Obsah projektu:"
+            ls -la
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$GRADLEW")
+          echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
+
+          chmod +x "$GRADLEW"
+
+          echo "Gradle wrapper nalezen: $GRADLEW"
 
       - name: Build Debug APK
+        working-directory: ${{ steps.gradle.outputs.project_dir }}
         run: ./gradlew assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: app-debug
-          path: app/build/outputs/apk/debug/*.apk
-
+          name: Android-APK
+          path: '**/build/outputs/apk/debug/*.apk'
+          if-no-files-found: error
