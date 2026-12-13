@@ -1,5 +1,4 @@
 
-
 name: Build Android APK
 
 on:
@@ -22,24 +21,34 @@ jobs:
           distribution: temurin
           java-version: 17
 
+      - name: Extract project ZIP
+        run: |
+          ZIP_FILE=$(find . -maxdepth 1 -type f -iname "*.zip" | head -n 1)
+
+          if [ -z "$ZIP_FILE" ]; then
+            echo "ZIP soubor nebyl nalezen!"
+            exit 1
+          fi
+
+          mkdir -p extracted
+          unzip -q "$ZIP_FILE" -d extracted
+
+          echo "Projekt rozbalen."
+
       - name: Find Gradle wrapper
         id: gradle
         run: |
-          GRADLEW=$(find . -type f -name gradlew | head -n 1)
+          GRADLEW=$(find extracted -type f -name gradlew | head -n 1)
 
           if [ -z "$GRADLEW" ]; then
-            echo "CHYBA: Soubor gradlew nebyl nalezen!"
-            echo "Obsah projektu:"
-            ls -la
+            echo "Soubor gradlew nebyl nalezen ani v ZIP!"
+            find extracted -maxdepth 4 -type f | head -n 100
             exit 1
           fi
 
           PROJECT_DIR=$(dirname "$GRADLEW")
           echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
-
           chmod +x "$GRADLEW"
-
-          echo "Gradle wrapper nalezen: $GRADLEW"
 
       - name: Build Debug APK
         working-directory: ${{ steps.gradle.outputs.project_dir }}
@@ -48,6 +57,6 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Android-APK
-          path: '**/build/outputs/apk/debug/*.apk'
+          name: Brawl-AI-Draft-Assistant
+          path: extracted/**/build/outputs/apk/debug/*.apk
           if-no-files-found: error
