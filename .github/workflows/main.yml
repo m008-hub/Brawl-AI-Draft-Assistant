@@ -1,10 +1,10 @@
-
-name: Build Brawl AI Draft Assistant
+name: Build Android APK
 
 on:
   push:
-    branches:
-      - main
+    branches: [ "**" ]
+  pull_request:
+    branches: [ "**" ]
   workflow_dispatch:
 
 jobs:
@@ -15,49 +15,24 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Java
+      - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: "17"
 
-      - name: Extract project ZIP
-        run: |
-          mkdir -p extracted
-          ZIP_FILE=$(find . -maxdepth 1 -type f -iname "*.zip" | head -n 1)
-          if [ -z "$ZIP_FILE" ]; then
-            echo "ERROR: ZIP project not found!"
-            exit 1
-          fi
-          unzip -o "$ZIP_FILE" -d extracted
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
 
-      - name: Find Android project
-        run: |
-          GRADLE_FILE=$(find extracted -name gradlew -type f | head -n 1)
-          if [ -z "$GRADLE_FILE" ]; then
-            echo "ERROR: gradlew not found!"
-            exit 1
-          fi
-          echo "PROJECT_DIR=$(dirname "$GRADLE_FILE")" >> $GITHUB_ENV
-          chmod +x "$GRADLE_FILE"
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
 
-      - name: Fix Kotlin setter conflicts
-        run: |
-          find extracted -type f -name "*.kt" \
-            -exec perl -pi -e '
-              s/\bsetMode\b/changeMode/g;
-              s/\bsetAllies\b/changeAllies/g;
-              s/\bsetEnemies\b/changeEnemies/g;
-              s/\bsetBanned\b/changeBanned/g;
-            ' {} +
+      - name: Build Debug APK
+        run: ./gradlew assembleDebug --stacktrace
 
-      - name: Build APK
-        run: |
-          cd "$PROJECT_DIR"
-          ./gradlew assembleDebug
-
-      - name: Upload APK
+      - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: Brawl-AI-Draft-Assistant-APK
-          path: "**/build/outputs/apk/debug/*.apk"
+          name: brawl-ai-draft-assistant-debug
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
