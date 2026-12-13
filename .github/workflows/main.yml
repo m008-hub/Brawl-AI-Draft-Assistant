@@ -1,9 +1,48 @@
 
-      - name: Fix Kotlin setter conflicts
-        shell: bash
-        run: |
-          echo "Fixing old Kotlin method names..."
+name: Build Brawl AI Draft Assistant
 
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Extract project ZIP
+        run: |
+          mkdir -p extracted
+          ZIP_FILE=$(find . -maxdepth 1 -type f -iname "*.zip" | head -n 1)
+          if [ -z "$ZIP_FILE" ]; then
+            echo "ERROR: ZIP project not found!"
+            exit 1
+          fi
+          unzip -o "$ZIP_FILE" -d extracted
+
+      - name: Find Android project
+        run: |
+          GRADLE_FILE=$(find extracted -name gradlew -type f | head -n 1)
+          if [ -z "$GRADLE_FILE" ]; then
+            echo "ERROR: gradlew not found!"
+            exit 1
+          fi
+          echo "PROJECT_DIR=$(dirname "$GRADLE_FILE")" >> $GITHUB_ENV
+          chmod +x "$GRADLE_FILE"
+
+      - name: Fix Kotlin setter conflicts
+        run: |
           find extracted -type f -name "*.kt" \
             -exec perl -pi -e '
               s/\bsetMode\b/changeMode/g;
@@ -12,11 +51,13 @@
               s/\bsetBanned\b/changeBanned/g;
             ' {} +
 
-          echo "Checking for old names..."
+      - name: Build APK
+        run: |
+          cd "$PROJECT_DIR"
+          ./gradlew assembleDebug
 
-          if grep -R -n -E '\b(setMode|setAllies|setEnemies|setBanned)\b' extracted --include="*.kt"; then
-            echo "ERROR: Old method names remain!"
-            exit 1
-          fi
-
-          echo "All four method names fixed!"
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Brawl-AI-Draft-Assistant-APK
+          path: "**/build/outputs/apk/debug/*.apk"
